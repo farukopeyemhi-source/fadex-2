@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Craft Feed</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 16px; background: #f0f0f0; }
+  .post.card { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 12px; display: flex; gap: 12px; align-items: flex-start; }
+  .avatar { width: 48px; height: 48px; background: #ccc; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 20px; }
+  .post-body { flex: 1; }
+  .post-meta { font-size: 12px; color: #555; }
+  .post-title { font-weight: 700; margin: 4px 0; }
+  .post-img { max-width: 100%; border-radius: 8px; margin-top: 8px; }
+  #gallerySlider { display:flex; overflow-x:auto; gap:12px; padding:8px 0; margin-bottom: 16px; }
+  #gallerySlider img { border-radius:12px; cursor:pointer; width:160px; height:120px; object-fit:cover; }
+  #topLiked .post.card { flex-direction: column; }
+  #searchBar { margin-bottom: 16px; padding: 8px; width:100%; font-size: 16px; }
+</style>
+</head>
+<body>
+
+<h1>Craft Feed</h1>
+<input type="text" id="searchBar" placeholder="Search posts...">
+
+<h2>Featured Crafts</h2>
+<div id="gallerySlider"></div>
+
+<h2>Top Liked</h2>
+<div id="topLiked"></div>
+
+<h2>All Posts</h2>
+<div id="postsList"></div>
+
+<script>
+/* --- Demo posts --- */
+const KEYS = { POSTS: 'demo_posts' };
+
+function load(k, def){ return JSON.parse(localStorage.getItem(k)) || def; }
+function save(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+function byId(id){ return document.getElementById(id); }
+
+if(!localStorage.getItem(KEYS.POSTS)){
+  save(KEYS.POSTS, [
+    {id:'1', user:'ArtLover', title:'Gradient Pattern', text:'Made this pattern using markers.', img:'https://i.imgur.com/lk3g3zC.jpg', likes:3, created: Date.now()-3600*1000},
+    {id:'2', user:'CraftKid', title:'Paper Flowers', text:'Easy tutorial for kids.', img:'https://i.imgur.com/3dQxM4x.jpg', likes:1, created: Date.now()-7200*1000},
+    {id:'3', user:'Painter', title:'Sunset Acrylic', text:'A sunset painting.', img:'https://i.imgur.com/O3pPz3q.jpg', likes:5, created: Date.now()-5000*1000}
+  ]);
+}
+
+/* --- Post card --- */
+function postCard(p){
+  const box = document.createElement('div'); box.className='post card';
+  const av = document.createElement('div'); av.className='avatar'; av.textContent = p.user[0].toUpperCase();
+  const body = document.createElement('div'); body.className='post-body';
+  const meta = document.createElement('div'); meta.className='post-meta'; meta.textContent = ${p.user} • ❤ ${p.likes||0};
+  const title = document.createElement('div'); title.className='post-title'; title.textContent = p.title;
+  const text = document.createElement('div'); text.textContent = p.text;
+  body.appendChild(meta); body.appendChild(title); body.appendChild(text);
+  if(p.img){ const im=document.createElement('img'); im.className='post-img'; im.src=p.img; body.appendChild(im); }
+  box.appendChild(av); box.appendChild(body);
+  return box;
+}
+
+/* --- Render main posts --- */
+function renderPosts(){
+  const posts = load(KEYS.POSTS, []).slice().sort((a,b)=>b.created-a.created);
+  const q = byId('searchBar').value.trim().toLowerCase();
+  const postsList = byId('postsList');
+  postsList.innerHTML='';
+  posts.filter(p=>{
+    if(!q) return true;
+    return (p.title + ' ' + p.text + ' ' + p.user).toLowerCase().includes(q);
+  }).forEach(p=> postsList.appendChild(postCard(p)));
+
+  renderGallery();
+  renderTopLiked();
+}
+
+/* --- Render top gallery --- */
+function renderGallery(){
+  const gallery = byId('gallerySlider');
+  const posts = load(KEYS.POSTS, []);
+  gallery.innerHTML='';
+  posts.slice().sort((a,b)=> (b.likes||0) - (a.likes||0)).slice(0,10).forEach(p=>{
+    if(!p.img) return;
+    const img = document.createElement('img'); img.src=p.img;
+    img.title = ${p.title} by ${p.user} • ❤ ${p.likes||0};
+    img.addEventListener('click', ()=>goToPost(p.id));
+    gallery.appendChild(img);
+  });
+}
+
+/* --- Render top liked section --- */
+function renderTopLiked(){
+  const container = byId('topLiked');
+  const posts = load(KEYS.POSTS, []).slice().sort((a,b)=> (b.likes||0) - (a.likes||0)).slice(0,5);
+  container.innerHTML='';
+  posts.forEach(p=>{
+    const div = document.createElement('div'); div.className='post card';
+    const av = document.createElement('div'); av.className='avatar'; av.textContent = p.user[0].toUpperCase();
+    const body = document.createElement('div'); body.className='post-body';
+    const meta = document.createElement('div'); meta.className='post-meta'; meta.textContent = ${p.user} • ❤ ${p.likes||0};
+    const title = document.createElement('div'); title.className='post-title'; title.textContent = p.title;
+    body.appendChild(meta); body.appendChild(title);
+    if(p.img){ const im=document.createElement('img'); im.className='post-img'; im.src=p.img; body.appendChild(im); }
+    div.appendChild(av); div.appendChild(body);
+    container.appendChild(div);
+  });
+}
+
+/* --- Scroll to post from gallery --- */
+function goToPost(postId){
+  const postsData = load(KEYS.POSTS, []);
+  const postEl = Array.from(byId('postsList').children).find(div=>{
+    const post = postsData.find(p => p.id === postId);
+    return div.querySelector('.post-title')?.textContent === post?.title;
+  });
+  if(postEl) postEl.scrollIntoView({behavior:'smooth'});
+}
+
+/* --- Search input --- */
+byId('searchBar').addEventListener('input', ()=>renderPosts());
+
+/* --- Initial render --- */
+renderPosts();
+</script>
+
+</body>
+</html>
